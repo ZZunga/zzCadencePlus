@@ -29,7 +29,7 @@ class zzCadencePlusView extends WatchUi.DataField {
     private var _nightHigh as Number = 0xFF55AA, _nightLow as Number = 0x00AAFF;
     private var _colorOn as Boolean = true;
     enum { STATE_NORMAL, STATE_HIGH, STATE_LOW }
-    // 배경색 : 0 기기 화면색에 맞춤 (1050/1060 은 #17181D / #DCDCDC)
+    // 배경색 : 0 기기 화면색에 맞춤 (1050/1060 의 어두운 배경은 #17181D)
     //          1 기기가 알려준 검정·흰색 그대로 (기본, 지금까지의 동작)
     //          2 투명 - 칠하지 않아 기기 배경이 그대로 비친다
     enum { BG_AUTO, BG_PLAIN, BG_CLEAR }
@@ -40,6 +40,9 @@ class zzCadencePlusView extends WatchUi.DataField {
     private var _wide as Boolean = false;
     // 1050 / 1060 (화면폭 480 이상). onUpdate 에서 매번 묻지 않는다
     private var _big as Boolean = false;
+    // 기기 야간 모드. 배경이 투명일 때 글자색을 정하는 데 쓴다.
+    // 매 프레임 getDeviceSettings() 를 부르지 않고 앱의 onNightModeChanged 에서 갱신한다
+    private var _nightMode as Boolean = false;
     private var _titleOn as Boolean = true;
     private var _L as Number = 0, _T as Number = 0, _R as Number = 0, _B as Number = 0;
     // 아이콘('@')은 숫자보다 커서 글자 줄 가운데에 맞춰 위로 올려 그림 (화면 위로는 안 나가게)
@@ -67,16 +70,22 @@ class zzCadencePlusView extends WatchUi.DataField {
 
     function initialize() {
         DataField.initialize();
-        // 업데이트 후에도 설정 화면에 현재 버전이 보이도록 덮어씀
-        Application.Properties.setValue("appVersion", "1.0.3");
         readSettings();
+        readNightMode();
+    }
+
+    // 기기 야간 모드 읽기 (API 4.1.2 이상. 구형 펌웨어에는 없을 수 있다)
+    function readNightMode() as Void {
+        var ds = System.getDeviceSettings();
+        _nightMode = (ds has :isNightModeEnabled) ? (ds.isNightModeEnabled == true) : false;
     }
 
     // App.onSettingsChanged()에서 호출 → WatchUi.requestUpdate()
     function readSettings() as Void {
         // 배경색 : 0 기기 화면색에 맞춤, 1 검정·흰색 그대로(기본), 2 투명
         var bm = Application.Properties.getValue("bgMode");
-        _bgMode = (bm instanceof Number && bm >= 0 && bm <= 2) ? bm as Number : BG_AUTO;
+        // 2(투명)는 더는 쓰지 않는다 — 배경을 안 칠하면 앞 화면 글자가 남아 겹친다
+        _bgMode = (bm instanceof Number && bm == BG_PLAIN) ? BG_PLAIN : BG_AUTO;
 
         var m = Application.Properties.getValue("mode");
         _mode = (m instanceof Number && m >= 0 && m <= 3) ? m : MODE_AVG;
@@ -227,16 +236,14 @@ class zzCadencePlusView extends WatchUi.DataField {
     function onUpdate(dc as Graphics.Dc) as Void {
         var sys = getBackgroundColor();
         var sysClear = (sys == Graphics.COLOR_TRANSPARENT);   // 기기가 "투명"이라고 알려준 경우
-        var night = (sys == Graphics.COLOR_BLACK || sysClear);
+        // 투명이면 배경색으로 주야를 알 수 없으니 기기 야간 모드를 본다
+        var night = (sys == Graphics.COLOR_BLACK) || (sysClear && _nightMode);
         var soft = (_bgMode == BG_AUTO) && _big;   // _big = 1050 / 1060
-        var fg = night ? Graphics.COLOR_WHITE
-                       : (soft ? 0x313152 : Graphics.COLOR_BLACK);
+        // 밝은 배경은 1050/1060 도 순흰색이다. 전에 0xDCDCDC 로 칠했더니
+        // 1050 사용자가 회색으로 보인다고 알려왔다 (어두운 쪽 0x17181D 만 실측값)
+        var fg = night ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK;
         var bg = night ? (soft ? 0x17181D : Graphics.COLOR_BLACK)
-                       : (soft ? 0xDCDCDC : Graphics.COLOR_WHITE);
-        // 투명 : 칠하지 않아 기기 배경이 그대로 비친다 (테마가 무엇이든 일치)
-        if (_bgMode == BG_CLEAR || (_bgMode == BG_AUTO && sysClear)) {
-            bg = Graphics.COLOR_TRANSPARENT;
-        }
+                       : Graphics.COLOR_WHITE;
         dc.setColor(fg, bg);
         dc.clear();
         if (dc has :setAntiAlias) { dc.setAntiAlias(true); }
