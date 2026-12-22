@@ -13,7 +13,7 @@ typedef Font as WatchUi.FontResource or Graphics.FontDefinition;
 //  - 현재 케이던스 색상: 기준보다 5% 넘게 높으면 '높을 때 색', 낮으면 '낮을 때 색' (주간/야간 따로)
 //  - 글자 크기는 zzSpeedPlus와 동일
 // 배터리: 판단·좌표·폰트는 onLayout에서 한 번, compute는 값이 바뀔 때만 문자열 생성, onUpdate는 그리기만.
-// APP_VERSION 1.0.3
+// APP_VERSION 1.0.4
 class zzCadencePlusView extends WatchUi.DataField {
 
     enum { MODE_CAD, MODE_AVG, MODE_MAX, MODE_LAP }

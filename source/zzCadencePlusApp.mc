@@ -5,7 +5,7 @@ import Toybox.WatchUi;
 class zzCadencePlusApp extends Application.AppBase {
     private var _view as zzCadencePlusView?;
 
-    const APP_VERSION = "1.0.3";
+    const APP_VERSION = "1.0.4";
 
     function initialize() { AppBase.initialize(); }
 
